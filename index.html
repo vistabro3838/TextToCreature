@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>BioGenesis Lab | Emergent Complexity Research Platform</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0a0e14;
+      --glass: rgba(20, 30, 45, 0.75);
+      --accent: #00f2ff;
+      --accent-dim: #0088aa;
+      --danger: #ff3e3e;
+      --text: #e8f4f8;
+      --glow: rgba(0, 242, 255, 0.4);
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow: hidden;
+      touch-action: none;
+    }
+    
+    #canvas-container {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    /* Modern Glass UI */
+    .glass-panel {
+      background: var(--glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 20px;
+    }
+    
+    #ui-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      padding: 12px;
+      box-sizing: border-box;
+      height: 100dvh;
+    }
+
+    #top-controls {
+      display: flex;
+      gap: 6px;
+      pointer-events: auto;
+      max-width: 100%;
+      width: 100%;
+      margin: 0 auto;
+    }
+    
+    #dna-input {
+      flex: 1;
+      background: rgba(0, 0, 0, 0.5);
+      border: 2px solid rgba(0, 242, 255, 0.4);
+      border-radius: 12px;
+      padding: 10px 18px;
+      color: #fff;
+      font-family: 'Space Mono', monospace;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      outline: none;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      text-transform: uppercase;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2), inset 0 0 10px rgba(0, 242, 255, 0.03);
+    }
+    
+    #dna-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 30px var(--glow), inset 0 0 20px rgba(0, 242, 255, 0.15);
+      background: rgba(0, 0, 0, 0.7);
+      transform: translateY(-1px);
+    }
+    
+    .btn {
+      padding: 10px 18px;
+      border: 2px solid transparent;
+      border-radius: 12px;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 13px;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    
+    .btn-primary { 
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent-dim) 100%);
+      color: #000; 
+      box-shadow: 0 4px 15px var(--glow);
+    }
+    .btn-primary:hover {
+      box-shadow: 0 6px 25px var(--glow);
+      transform: translateY(-2px);
+    }
+    .btn-secondary { 
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.2);
+      color: #fff; 
+    }
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.15);
+      border-color: var(--accent);
+    }
+    .btn:active { transform: scale(0.96); }
+
+    #stats-panel {
+      position: absolute;
+      top: 70px;
+      left: 12px;
+      padding: 12px 16px;
+      font-size: 11px;
+      pointer-events: none;
+      border: 1px solid rgba(0, 242, 255, 0.3);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4), inset 0 0 15px rgba(0, 242, 255, 0.05);
+      z-index: 5;
+    }
+    
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 30px;
+      margin-bottom: 10px;
+      opacity: 0.95;
+      font-family: 'Space Mono', monospace;
+      transition: all 0.2s;
+    }
+    
+    .stat-row:hover {
+      opacity: 1;
+    }
+    
+    .stat-row span:first-child {
+      opacity: 0.75;
+      text-transform: uppercase;
+      font-size: 11px;
+      letter-spacing: 1.2px;
+    }
+    
+    .stat-row span:last-child {
+      color: var(--accent);
+      font-weight: 700;
+      font-size: 16px;
+      text-shadow: 0 0 10px var(--glow);
+    }
+
+    #bottom-dock {
+      margin-top: auto;
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      pointer-events: auto;
+      padding: 8px;
+      width: 100%;
+    }
+
+    /* Modal Styling */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.85);
+      backdrop-filter: blur(10px);
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+
+    .modal-overlay.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-content {
+      max-width: 500px;
+      width: 90%;
+      max-height: 80vh;
+      overflow-y: auto;
+      padding: 40px;
+      position: relative;
+    }
+
+    .modal-content h2 {
+      color: var(--accent);
+      margin-bottom: 20px;
+      font-size: 24px;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+    }
+
+    .modal-content p {
+      margin-bottom: 15px;
+      line-height: 1.6;
+      font-size: 15px;
+      color: rgba(232, 244, 248, 0.9);
+    }
+
+    .dna-guide {
+      background: rgba(0, 0, 0, 0.3);
+      padding: 15px;
+      border-radius: 12px;
+      border: 1px solid rgba(0, 242, 255, 0.2);
+      margin: 20px 0;
+      font-family: 'Space Mono', monospace;
+      font-size: 13px;
+    }
+
+    .dna-guide div {
+      margin-bottom: 8px;
+    }
+
+    .dna-guide span {
+      color: var(--accent);
+      font-weight: 700;
+      margin-right: 10px;
+    }
+
+    .close-modal {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      background: none;
+      border: none;
+      color: #fff;
+      font-size: 24px;
+      cursor: pointer;
+      opacity: 0.5;
+    }
+
+    .close-modal:hover { opacity: 1; }
+
+    .dock-btn {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      background: var(--glass);
+      border: 2px solid rgba(0, 242, 255, 0.3);
+      color: #fff;
+      font-size: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4), inset 0 0 15px rgba(0, 242, 255, 0.05);
+    }
+    
+    .dock-btn:hover { 
+      background: rgba(0, 242, 255, 0.2);
+      border-color: var(--accent);
+      box-shadow: 0 0 25px var(--glow), 0 8px 20px rgba(0, 0, 0, 0.5);
+      transform: translateY(-4px) scale(1.05);
+    }
+    
+    .dock-btn:active {
+      transform: translateY(-2px) scale(0.98);
+    }
+
+    #side-drawer {
+      position: fixed;
+      right: -350px;
+      top: 80px;
+      bottom: 100px;
+      width: 300px;
+      padding: 25px;
+      transition: right 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      pointer-events: auto;
+      overflow-y: auto;
+      z-index: 100;
+    }
+    
+    #side-drawer.open { right: 20px; }
+    
+    .control-group { margin-bottom: 20px; }
+    .control-group label { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; opacity: 0.6; }
+    
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+    }
+
+    /* Mobile specific tweaks */
+    @media (max-width: 768px) {
+      #top-controls { padding: 0; flex-wrap: nowrap; gap: 4px; }
+      #dna-input { font-size: 11px; padding: 10px 10px; }
+      .btn { padding: 10px 10px; font-size: 10px; }
+      #stats-panel { 
+        top: auto; 
+        bottom: 75px; 
+        left: 12px; 
+        right: 12px; 
+        display: flex; 
+        flex-direction: row; 
+        justify-content: space-around; 
+        padding: 8px; 
+      }
+      .stat-row { margin-bottom: 0; gap: 10px; }
+      .stat-row span:last-child { font-size: 13px; }
+      
+      #side-drawer { 
+        width: calc(100% - 24px); 
+        right: -110%; 
+        bottom: 12px; 
+        top: auto; 
+        height: auto; 
+        max-height: 60vh;
+        border-radius: 20px 20px 0 0;
+      }
+      #side-drawer.open { right: 12px; bottom: 70px; }
+      .dock-btn { width: 40px; height: 40px; font-size: 16px; }
+      
+      .modal-content {
+        padding: 25px;
+        width: 95%;
+      }
+    }
+
+    /* Instruction hint */
+    #hint {
+      position: fixed;
+      bottom: 20px;
+      left: 20px;
+      font-size: 11px;
+      opacity: 0.5;
+      pointer-events: none;
+      background: rgba(0,0,0,0.3);
+      padding: 5px 10px;
+      border-radius: 5px;
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  
+  <div id="ui-overlay">
+    <div id="top-controls">
+      <input type="text" id="dna-input" placeholder="DNA Sequence (e.g. Y[ABC]F1X)" spellcheck="false" autocomplete="off">
+      <button id="spawn-btn" class="btn btn-primary">Evolve</button>
+      <button id="random-btn" class="btn btn-secondary">🎲</button>
+    </div>
+
+    <div id="stats-panel" class="glass-panel">
+      <div class="stat-row"><span>Organisms</span> <span id="count-creatures">0</span></div>
+      <div class="stat-row"><span>Bio-Mass</span> <span id="count-bodies">0</span></div>
+      <div class="stat-row"><span>Food Supply</span> <span id="count-food">0</span></div>
+    </div>
+
+    <div id="bottom-dock">
+      <button id="info-btn" class="dock-btn" title="How to play">ℹ️</button>
+      <button id="food-btn" class="dock-btn" title="Spawn Food">🟡</button>
+      <button id="clear-btn" class="dock-btn" title="Clear Tank">🌊</button>
+      <button id="camera-btn" class="dock-btn" title="Center View">🎯</button>
+      <button id="config-btn" class="dock-btn" title="Environment Settings">⚙️</button>
+      <button id="fullscreen-btn" class="dock-btn" title="Toggle Fullscreen">⛶</button>
+    </div>
+  </div>
+
+  <div id="info-modal" class="modal-overlay">
+    <div class="modal-content glass-panel">
+      <button class="close-modal">✕</button>
+      <h2>BioGenesis Research Platform</h2>
+      <p><b>An academic simulation environment for studying emergent biological complexity and autonomous behavior.</b></p>
+      
+      <p>This platform models the fundamental principles of life emergence from symbolic DNA sequences. Each character encodes morphological traits, locomotion systems, and sensory capabilities that combine to produce complex, autonomous organisms.</p>
+      
+      <div class="dna-guide">
+        <div><strong>Genetic Encoding System:</strong></div>
+        <div><span>A E I O U</span> — Photosensitive organs. Enhanced chemotaxis, buoyancy regulation.</div>
+        <div><span>B C D F G</span> — Hydro-jet propulsion. Radial tentacle arrays.</div>
+        <div><span>S L J N W</span> — Longitudinal muscle fibers. Undulatory locomotion.</div>
+        <div><span>H K P R T</span> — Skeletal segments. High-mass bipedal/quadrupedal gaits.</div>
+        <div><span>0 - 9</span> — Multi-spectral sensors. Complex orbital mechanoreceptors.</div>
+        <div><span>[ ]</span> — Branching operators. Radial/bilateral symmetry modifiers.</div>
+        <div><span>@ # % &</span> — Defensive morphology. Erratic escape responses.</div>
+        <div><span>X Y Z</span> — Chaotic attractors. Non-linear behavioral patterns.</div>
+        <div><span>U V W</span> — Membrane structures. Gliding/manta locomotion.</div>
+      </div>
+
+      <p><b>Research Capabilities:</b></p>
+      <p>• <b>DNA Sequencing:</b> Input symbolic genomes to instantiate organisms with emergent phenotypes.<br>
+         • <b>Nutrient Dynamics:</b> Introduce food sources to observe chemotactic behavior and energy acquisition.<br>
+         • <b>Physical Manipulation:</b> Direct interaction with organisms for behavioral analysis.<br>
+         • <b>Environmental Controls:</b> Modify metabolic rates, fluid density, and gravitational parameters.<br>
+         • <b>Emergent Observation:</b> Study how simple genetic rules produce complex locomotion patterns.</p>
+      
+      <p><b>Body Plan Emergence:</b></p>
+      <p>The system automatically generates diverse body architectures based on DNA composition:</p>
+      <p>• <b>Radial:</b> Spider/starfish forms with central body + legs (requires [ ] + rigid letters)<br>
+         • <b>Quadrupedal:</b> Lizard/frog morphology with spine + 4 limbs (numbers + rigid)<br>
+         • <b>Winged:</b> Flapping/gliding organisms (vowel-rich sequences)<br>
+         • <b>Segmented:</b> Centipede/millipede forms with paired appendages (many segments)<br>
+         • <b>Serpentine:</b> Snake/worm undulatory chains (flexible letters)</p>
+      
+      <p style="margin-top: 20px; padding: 15px; background: rgba(0,242,255,0.1); border-radius: 8px; font-size: 13px; line-height: 1.6;">
+        <b>Academic Context:</b> This simulation demonstrates how emergent complexity arises from simple symbolic rules—a fundamental principle in artificial life research, evolutionary computation, and complexity science. Each organism represents a testable hypothesis about the relationship between genotype and phenotype.
+      </p>
+      
+      <button class="btn btn-primary" style="width: 100%; margin-top: 10px;" onclick="document.getElementById('info-modal').classList.remove('open')">Begin Research Session</button>
+    </div>
+  </div>
+
+  <div id="side-drawer" class="glass-panel">
+    <h2 style="margin-bottom: 20px; font-size: 18px; color: var(--accent);">Environmental Parameters</h2>
+    
+    <div class="control-group">
+      <label>Temporal Acceleration (Metabolic Rate)</label>
+      <input type="range" id="speed-range" min="0.2" max="2.5" step="0.1" value="1">
+      <small style="opacity: 0.6; font-size: 11px;">Controls simulation time scale</small>
+    </div>
+
+    <div class="control-group">
+      <label>Fluid Viscosity (Damping Coefficient)</label>
+      <input type="range" id="physics-range" min="0.1" max="2.0" step="0.1" value="1">
+      <small style="opacity: 0.6; font-size: 11px;">Affects movement resistance</small>
+    </div>
+
+    <div class="control-group">
+      <label>Organism Complexity Baseline</label>
+      <select id="complexity-select" style="width: 100%; background: #000; color: #fff; padding: 10px; border-radius: 8px;">
+        <option value="simple">Unicellular (2-4 segments)</option>
+        <option value="medium" selected>Multicellular (5-8 segments)</option>
+        <option value="advanced">Complex Organism (9-15 segments)</option>
+      </select>
+    </div>
+
+    <div class="control-group">
+      <label>Gravitational Field Strength</label>
+      <select id="gravity-select" style="width: 100%; background: #000; color: #fff; padding: 10px; border-radius: 8px;">
+        <option value="low">Low (-2.0 m/s²)</option>
+        <option value="earth" selected>Earth (-9.8 m/s²)</option>
+        <option value="high">High (-15.0 m/s²)</option>
+      </select>
+    </div>
+
+    <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.1);">
+      <label style="font-size: 13px;">Simulation Statistics</label>
+      <div style="font-family: 'Space Mono', monospace; font-size: 11px; margin-top: 10px; opacity: 0.8; line-height: 1.8;">
+        <div>Active Organisms: <span id="stat-organisms">0</span></div>
+        <div>Total Biomass: <span id="stat-biomass">0</span></div>
+        <div>Body Architectures: <span id="stat-types">0</span></div>
+        <div>Avg. Complexity: <span id="stat-complexity">0</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="hint" style="font-family: 'Space Mono', monospace; opacity: 0.5; letter-spacing: 0.5px; font-size: 10px;">
+    BioGenesis v1.0 | Academic Research Platform | Emergent Complexity Simulation
+  </div>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://esm.sh/three@0.170.0",
+      "three/addons/": "https://esm.sh/three@0.170.0/examples/jsm/",
+      "cannon-es": "https://esm.sh/cannon-es@0.20.0"
+    }
+  }
+  </script>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
